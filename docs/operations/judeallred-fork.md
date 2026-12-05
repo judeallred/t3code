@@ -1,5 +1,26 @@
 # Maintaining the judeallred fork
 
+## Reinstalling locally on macOS
+
+Quit T3 Code and run this from a separate Terminal window:
+
+```sh
+cd ~/code/t3
+pnpm exec vp run reinstall:desktop
+```
+
+This builds the current checkout, copies the new app beside the existing one,
+backs up the old app, replaces it, and opens the replacement. It auto-detects a
+single T3 app in `/Applications`; use `--app '/Applications/T3 Code (Alpha).app'`
+to select a specific installation. It refuses to replace a running app.
+The printed backup path can be used to restore the previous app after quitting
+T3. Threads and settings in `~/.t3/userdata` are never copied, removed, or reset
+by this command. The installed app may run normal database migrations on launch.
+Local builds are unsigned and use the upstream build prerequisites described in
+[Development](00_development.md#desktop-artifacts).
+
+## Sync and issue tracking
+
 `origin` is `judeallred/t3code`; `upstream` is `pingdotgg/t3code`.
 
 Fork sync runs every six hours and can also be dispatched from GitHub Actions.
