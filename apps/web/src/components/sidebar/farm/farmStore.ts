@@ -1,0 +1,47 @@
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import { resolveStorage } from "~/lib/storage";
+import { canPlacePlot, type FarmPlot } from "./farmModel";
+
+interface FarmState {
+  readonly open: boolean;
+  readonly plots: Readonly<Record<string, FarmPlot>>;
+  readonly toggle: () => void;
+  readonly replacePlots: (plots: Readonly<Record<string, FarmPlot>>) => void;
+  readonly move: (key: string, x: number, y: number) => void;
+}
+export const useFarmStore = create<FarmState>()(
+  persist(
+    (set, get) => ({
+      open: false,
+      plots: {},
+      toggle: () => set((state) => ({ open: !state.open })),
+      replacePlots: (plots) => set({ plots }),
+      move: (key, x, y) => {
+        const state = get();
+        const plot = state.plots[key];
+        if (
+          !plot ||
+          (plot.x === x && plot.y === y) ||
+          !canPlacePlot({ ...plot, x, y }, state.plots, key)
+        )
+          return;
+        set({ plots: { ...state.plots, [key]: { ...plot, x, y } } });
+      },
+    }),
+    {
+      name: "t3code:thread-farm:v1",
+      storage: createJSONStorage(() =>
+        resolveStorage(typeof window === "undefined" ? undefined : window.localStorage),
+      ),
+    },
+  ),
+);
+
+export const useFarmHoverStore = create<{
+  readonly hovered: string | null;
+  readonly setHovered: (key: string | null) => void;
+}>((set) => ({
+  hovered: null,
+  setHovered: (hovered) => set((state) => (state.hovered === hovered ? state : { hovered })),
+}));

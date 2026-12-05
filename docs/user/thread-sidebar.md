@@ -107,3 +107,11 @@ Ask a quick side question about a thread without polluting its history. A side c
 - **Find later**: Listed under **Side chats** in thread details (web/desktop) or above the composer (mobile); hidden from the main sidebar.
 - **Bring results back**: Click **Add to chat** in the side chat, or `@`-mention its title in the parent composer (not readable by external OpenCode servers).
 - **Lifecycle**: Closing an unused side chat deletes it. Deleting or archiving the parent thread deletes or archives its side chats.
+
+## Thread farm (judeallred fork)
+
+Use the little farmer beside Search on web or desktop to open a pixel farm above your threads. Each unsettled thread has its own plot, with workers for the thread and its subagents. Each project grows a consistent crop shape and color. Workers farm while running, raise a hand with a question mark when they need input, and rest when finished. Settling a thread harvests its plot and frees the land; un-settling it plants a new plot.
+
+Hover over land or a worker to see its thread, provider, and state and highlight the matching sidebar row. Click to open that thread. Drag a plot to rearrange the farm, or focus it and use Shift + arrow keys. Positions stay put as threads reorder, and are remembered in this browser or desktop app. Larger plots estimate task size from agent count, thread activity, and any token budget; they are not a progress meter.
+
+The farm follows the sidebar's project scope. Hidden plots keep their places when you switch scopes. Use Expand farm for more room, or the farmer button to close it. Reduced motion displays a still farm.

@@ -22438,5 +22438,14 @@
   "35dc76a75588dc19": "Keep working. Click the T3 button again when the update is ready to restart.",
   "8aac3b9c469bca16": "T3 update failed",
   "da0535c420f55bed": "Building…",
-  "640f657b8abbae87": "Restart T3"
+  "640f657b8abbae87": "Restart T3",
+  "31c4585ccb47bfb9": "Hide thread farm",
+  "aaf9e01bd70363d3": "Show thread farm",
+  "964473ec1070a907": "Disconnected or limited",
+  "3a7a40d2149e61ac": "Resting",
+  "90d77cfbc482b1f8": "Thread farm",
+  "2e3961bd51dd0262": "Shrink farm",
+  "2803d2e643cecb37": "Expand farm",
+  "e77045250cda8ba4": "Hover to inspect · drag to move. Shift + arrows moves a focused plot.",
+  "6ca1026f61a595c2": "New threads will plant their first crops here."
 }

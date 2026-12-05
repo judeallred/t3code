@@ -1,0 +1,131 @@
+import appCss from "../../../index.css?inline";
+import { expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { act, fakeTimers, render } from "../../../../test/render";
+import { ThreadFarm } from "./ThreadFarm";
+import { useFarmHoverStore, useFarmStore } from "./farmStore";
+import type { FarmTask } from "./farmModel";
+
+const ref = scopeThreadRef(EnvironmentId.make("farm"), ThreadId.make("task"));
+const task: FarmTask = {
+  key: "task",
+  ref,
+  title: "Plant the turnips",
+  width: 2,
+  height: 2,
+  project: { key: "project", name: "Turnip project" },
+  agents: [
+    { key: "worker", ref, title: "Plant the turnips", provider: "Codex", activity: "question" },
+  ],
+};
+const retired = new Set<string>();
+function farmHost() {
+  const container = document.createElement("div");
+  container.style.width = "256px";
+  return container;
+}
+
+function farmState() {
+  const style = document.createElement("style");
+  style.textContent = appCss;
+  document.head.append(style);
+  const previous = useFarmStore.getState();
+  useFarmStore.setState({ plots: {}, open: false });
+  return {
+    [Symbol.dispose]: () => {
+      style.remove();
+      useFarmStore.setState(previous);
+      useFarmHoverStore.setState({ hovered: null });
+    },
+  };
+}
+
+it("links focus and hover to the sidebar and opens the corresponding thread", async () => {
+  using _state = farmState();
+  const open = vi.fn();
+  await using screen = await render(
+    <ThreadFarm tasks={[task]} retiredKeys={retired} onThreadClick={open} />,
+    { container: farmHost() },
+  );
+  const plot = screen.getByRole("button", { name: task.title });
+  await plot.hover();
+  expect(useFarmHoverStore.getState().hovered).toBe(task.key);
+  plot.element().focus();
+  expect(useFarmHoverStore.getState().hovered).toBe(task.key);
+  await expect.element(screen.getByRole("status")).toMatchTextContent(/Needs your input/);
+  await userEvent.keyboard("{Enter}");
+  expect(open).toHaveBeenCalledWith(expect.anything(), ref);
+});
+
+it("moves a focused plot with Shift + arrows without navigating", async () => {
+  using _state = farmState();
+  const open = vi.fn();
+  await using screen = await render(
+    <ThreadFarm tasks={[task]} retiredKeys={retired} onThreadClick={open} />,
+    { container: farmHost() },
+  );
+  screen.getByRole("button", { name: task.title }).element().focus();
+  const original = useFarmStore.getState().plots.task!;
+  await userEvent.keyboard("{Shift>}{ArrowRight}{/Shift}");
+  expect(useFarmStore.getState().plots.task).toEqual({ ...original, x: original.x + 1 });
+  expect(open).not.toHaveBeenCalled();
+});
+
+it("harvests a settled task and makes its coordinates available for new work", async () => {
+  using _timers = fakeTimers();
+  using _state = farmState();
+  const open = vi.fn();
+  await using screen = await render(
+    <ThreadFarm tasks={[task]} retiredKeys={retired} onThreadClick={open} />,
+    { container: farmHost() },
+  );
+  const original = useFarmStore.getState().plots.task;
+  await screen.rerender(
+    <ThreadFarm tasks={[]} retiredKeys={new Set([task.key])} onThreadClick={open} />,
+  );
+  expect(useFarmStore.getState().plots.task).toEqual(original);
+  await act(() => vi.advanceTimersByTimeAsync(1500));
+  expect(useFarmStore.getState().plots.task).toBeUndefined();
+  const next = { ...task, key: "new-task", title: "Plant again" };
+  await screen.rerender(<ThreadFarm tasks={[next]} retiredKeys={retired} onThreadClick={open} />);
+  expect(useFarmStore.getState().plots[next.key]).toEqual(original);
+});
+
+it("drags a plot to clean land without opening its thread", async () => {
+  using _state = farmState();
+  const open = vi.fn();
+  await using screen = await render(
+    <ThreadFarm tasks={[task]} retiredKeys={retired} onThreadClick={open} />,
+    { container: farmHost() },
+  );
+  const original = useFarmStore.getState().plots.task!;
+  await userEvent.dragAndDrop(
+    screen.getByRole("button", { name: task.title }),
+    page.elementLocator(screen.container.querySelector("canvas")!),
+    { steps: 8 },
+  );
+  expect(useFarmStore.getState().plots.task).not.toEqual(original);
+  expect(open).not.toHaveBeenCalled();
+});
+
+it("keeps a hovered worker's status current while its thread changes", async () => {
+  using _state = farmState();
+  const open = vi.fn();
+  await using screen = await render(
+    <ThreadFarm tasks={[task]} retiredKeys={retired} onThreadClick={open} />,
+    { container: farmHost() },
+  );
+  await screen.getByRole("button", { name: task.title }).hover();
+  await expect.element(screen.getByRole("status")).toMatchTextContent(/Needs your input/);
+  const resting = {
+    ...task,
+    agents: task.agents.map((agent) => ({ ...agent, activity: "rest" as const })),
+  };
+  await screen.rerender(
+    <ThreadFarm tasks={[resting]} retiredKeys={retired} onThreadClick={open} />,
+  );
+  await expect.element(screen.getByRole("status")).toMatchTextContent(/Resting/);
+  expect(useFarmHoverStore.getState().hovered).toBe(task.key);
+});

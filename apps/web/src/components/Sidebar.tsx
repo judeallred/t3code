@@ -271,6 +271,9 @@ import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrom
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
+import { ThreadFarm, PixelFarmerIcon } from "./sidebar/farm/ThreadFarm";
+import { farmTasks } from "./sidebar/farm/farmTasks";
+import { useFarmStore } from "./sidebar/farm/farmStore";
 import { TooltipScrollDismissArea } from "./ui/tooltip";
 import {
   composerDraftHasUserContent,
@@ -3245,6 +3248,38 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       ? shortcutLabelForCommand(keybindings, "chat.newLocal")
       : undefined);
   const newThreadInProjectShortcutLabel = shortcutLabelForCommand(keybindings, "chat.newLocal");
+  const farmOpen = useFarmStore((state) => state.open);
+  const toggleFarm = useFarmStore((state) => state.toggle);
+  const farmRetiredKeys = new Set([
+    ...settledThreadKeys,
+    ...listedThreads
+      .filter(
+        (thread) =>
+          thread.settledOverride === "settled" ||
+          thread.archivedAt !== null ||
+          thread.deletedAt !== null,
+      )
+      .map(threadShellKey),
+  ]);
+  const farmRoots = new Set(
+    [...pinnedThreads, ...activeThreads, ...workingThreads, ...snoozedThreads]
+      .map(threadShellKey)
+      .filter((key) => !farmRetiredKeys.has(key)),
+  );
+  const farmThreads = farmOpen
+    ? farmTasks(
+        listedThreads,
+        farmRoots,
+        (thread) => {
+          const entry = providerEntriesByEnvironment
+            .get(thread.environmentId)
+            ?.get(thread.providerInstanceId);
+          return entry?.displayName ?? thread.providerInstanceId;
+        },
+        (thread) =>
+          projectByKey.get(`${thread.environmentId}:${thread.projectId}`)?.title ?? gt`No project`,
+      )
+    : [];
   return (
     <SidebarFolderDrop>
       <SidebarChromeHeader isElectron={isElectron} />
@@ -3254,6 +3289,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         fixedHeader={
           <SidebarGroup className="z-[1]">
             <SidebarThreadHeader
+              farmToggle={
+                <SidebarHeaderIconButton
+                  label={farmOpen ? gt`Hide thread farm` : gt`Show thread farm`}
+                  aria-expanded={farmOpen}
+                  onClick={toggleFarm}
+                >
+                  <PixelFarmerIcon />
+                </SidebarHeaderIconButton>
+              }
               hasProjects={projectGroups.length > 0}
               projectScope={
                 <Combobox
@@ -3517,6 +3561,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
             />
+            {farmOpen ? (
+              <ThreadFarm
+                tasks={farmThreads}
+                retiredKeys={farmRetiredKeys}
+                onThreadClick={handleThreadClickStable}
+              />
+            ) : null}
           </SidebarGroup>
         }
       >
