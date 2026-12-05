@@ -22495,5 +22495,15 @@
         "other": [["count"], " weitere warten außerhalb dieses Filters."]
       }
     ]
-  ]
+  ],
+  "cd027a55f6ac98c4": "Restart T3 with updates",
+  "c906456efcb37ea6": "Update T3",
+  "7fd7f827c2a3e41c": "Building T3. You can keep working.",
+  "0060ec6a85bd21e1": "Update ready. Restart when your threads are idle.",
+  "64eacdb28c419a85": "T3 update could not continue",
+  "baeac6fedb3101c9": "Building T3 update",
+  "35dc76a75588dc19": "Keep working. Click the T3 button again when the update is ready to restart.",
+  "8aac3b9c469bca16": "T3 update failed",
+  "da0535c420f55bed": "Building…",
+  "640f657b8abbae87": "Restart T3"
 }

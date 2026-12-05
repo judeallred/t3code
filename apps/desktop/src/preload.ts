@@ -104,6 +104,15 @@ function unwrapEnsureSshEnvironmentResult(result: unknown) {
 }
 
 contextBridge.exposeInMainWorld("desktopBridge", {
+  ...(clientPlatform === "darwin"
+    ? {
+        forkUpdate: {
+          getState: () => ipcRenderer.invoke(IpcChannels.FORK_UPDATE_STATE_CHANNEL),
+          prepare: () => ipcRenderer.invoke(IpcChannels.FORK_UPDATE_PREPARE_CHANNEL),
+          restart: () => ipcRenderer.invoke(IpcChannels.FORK_UPDATE_RESTART_CHANNEL),
+        },
+      }
+    : {}),
   getDatabaseMigrationProgress: () =>
     ipcRenderer.invoke(IpcChannels.GET_DATABASE_MIGRATION_PROGRESS_CHANNEL),
   getAppBranding: () => {

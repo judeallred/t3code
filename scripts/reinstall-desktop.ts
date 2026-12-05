@@ -115,6 +115,7 @@ export const replaceBundle = Effect.fn("reinstall.replaceBundle")(function* <E, 
 
 export const reinstallDesktop = Effect.fn("reinstallDesktop")(function* (
   app: Option.Option<string>,
+  preparedSource: Option.Option<string> = Option.none(),
 ) {
   if ((yield* HostProcess.Platform) !== "darwin") {
     return yield* new DesktopReinstallError({
@@ -140,36 +141,44 @@ export const reinstallDesktop = Effect.fn("reinstallDesktop")(function* (
   }
   if (yield* fs.exists(destination)) yield* validateBundle(destination);
   yield* requireStopped();
-  const artifacts = yield* fs.makeTempDirectoryScoped({ prefix: "t3-reinstall-build-" });
-  yield* run(
-    ChildProcess.make(
-      yield* HostProcess.ExecutablePath,
-      [
-        path.join(root, "scripts/build-desktop-artifact.ts"),
-        "--platform",
-        "mac",
-        "--target",
-        "dir",
-        "--output-dir",
-        artifacts,
-      ],
-      { cwd: root, stdin: "inherit", stdout: "inherit", stderr: "inherit" },
-    ),
-  );
-  const bundles: string[] = [];
-  for (const directory of yield* fs.readDirectory(artifacts)) {
-    const folder = path.join(artifacts, directory);
-    if ((yield* fs.stat(folder)).type !== "Directory") continue;
-    for (const entry of yield* fs.readDirectory(folder)) {
-      if (entry.endsWith(".app")) bundles.push(path.join(folder, entry));
-    }
-  }
-  if (bundles.length !== 1) {
+  const source = Option.isSome(preparedSource)
+    ? path.resolve(preparedSource.value)
+    : yield* Effect.gen(function* () {
+        const artifacts = yield* fs.makeTempDirectoryScoped({ prefix: "t3-reinstall-build-" });
+        yield* run(
+          ChildProcess.make(
+            yield* HostProcess.ExecutablePath,
+            [
+              path.join(root, "scripts/build-desktop-artifact.ts"),
+              "--platform",
+              "mac",
+              "--target",
+              "dir",
+              "--output-dir",
+              artifacts,
+            ],
+            { cwd: root, stdin: "inherit", stdout: "inherit", stderr: "inherit" },
+          ),
+        );
+        const bundles: string[] = [];
+        for (const directory of yield* fs.readDirectory(artifacts)) {
+          const folder = path.join(artifacts, directory);
+          if ((yield* fs.stat(folder)).type !== "Directory") continue;
+          for (const entry of yield* fs.readDirectory(folder)) {
+            if (entry.endsWith(".app")) bundles.push(path.join(folder, entry));
+          }
+        }
+        if (bundles.length !== 1) {
+          return yield* new DesktopReinstallError({
+            message: `Expected one built app; found ${bundles.length}.`,
+          });
+        }
+        return bundles[0]!;
+      });
+  if (source === destination)
     return yield* new DesktopReinstallError({
-      message: `Expected one built app; found ${bundles.length}.`,
+      message: "The prepared app must differ from the installed app.",
     });
-  }
-  const source = bundles[0]!;
   yield* validateBundle(source);
   yield* requireStopped();
   const backup = yield* replaceBundle(source, destination, (from, to) =>
@@ -186,12 +195,16 @@ export const reinstallDesktop = Effect.fn("reinstallDesktop")(function* (
 const command = Command.make(
   "reinstall-desktop",
   {
+    preparedSource: Flag.String("source").pipe(
+      Flag.withDescription("Install an already built .app instead of rebuilding."),
+      Flag.optional,
+    ),
     app: Flag.String("app").pipe(
       Flag.withDescription("Installed .app path; auto-detects a single T3 app in /Applications."),
       Flag.optional,
     ),
   },
-  ({ app }) => reinstallDesktop(app).pipe(Effect.scoped),
+  ({ app, preparedSource }) => reinstallDesktop(app, preparedSource).pipe(Effect.scoped),
 );
 
 if (import.meta.main) {

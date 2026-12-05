@@ -1123,7 +1123,20 @@ export const DesktopAppleSpeechTranscribeInputSchema = Schema.Struct({
 export const SystemSettingsPaneSchema = Schema.Literals(["full-disk-access"]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
+export const DesktopForkUpdateStateSchema = Schema.Struct({
+  enabled: Schema.Boolean,
+  phase: Schema.Literals(["idle", "building", "ready", "restarting", "error"]),
+  message: Schema.NullOr(Schema.String),
+  logPath: Schema.NullOr(Schema.String),
+});
+export type DesktopForkUpdateState = typeof DesktopForkUpdateStateSchema.Type;
+
 export interface DesktopBridge {
+  forkUpdate?: {
+    getState: () => Promise<DesktopForkUpdateState>;
+    prepare: () => Promise<DesktopForkUpdateState>;
+    restart: () => Promise<DesktopForkUpdateState>;
+  };
   getAppBranding: () => DesktopAppBranding | null;
   getDatabaseMigrationProgress?: () => Promise<DatabaseMigrationProgress | null>;
   /** `null` until the desktop host has read the login shell's environment; ask again later. */
