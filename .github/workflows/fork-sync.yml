@@ -1,0 +1,59 @@
+name: Fork sync
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'judeallred/t3code'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          ssh-key: ${{ secrets.FORK_SYNC_SSH_KEY }}
+      - name: Merge upstream while preserving fork commits
+        id: merge
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch https://github.com/pingdotgg/t3code.git main
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor FETCH_HEAD HEAD; then
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git -c core.hooksPath=/dev/null merge --no-edit FETCH_HEAD; then
+            git diff --name-only --diff-filter=U >> "$GITHUB_STEP_SUMMARY"
+            git merge --abort
+            echo '::error::Upstream merge conflicts require manual resolution. Fork main was left untouched.'
+            exit 1
+          fi
+          echo 'changed=true' >> "$GITHUB_OUTPUT"
+      - name: Setup dependencies
+        if: steps.merge.outputs.changed == 'true'
+        uses: ./.github/actions/setup-ci-deps
+      - name: Prepare browser and native test dependencies
+        if: steps.merge.outputs.changed == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsecret-1-dev pkg-config xvfb
+          node apps/web/node_modules/playwright/cli.js install --with-deps --only-shell chromium
+          vp run --filter @t3tools/desktop ensure:electron
+      - name: Check the merged changes
+        if: steps.merge.outputs.changed == 'true'
+        run: vp run check:changed '${{ steps.merge.outputs.base }}'
+      - name: Publish the checked merge
+        if: steps.merge.outputs.changed == 'true'
+        run: git -c core.hooksPath=/dev/null push origin HEAD:main
