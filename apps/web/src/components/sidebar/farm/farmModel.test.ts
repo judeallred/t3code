@@ -1,6 +1,6 @@
 import { farmActivity, farmTasks } from "./farmTasks";
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId, RunId } from "@t3tools/contracts";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { makeThreadFixture } from "../../../test-fixtures";
 import { canPlacePlot, plotsOverlap, reconcileFarmPlots, type FarmTask } from "./farmModel";
@@ -121,7 +121,22 @@ describe("thread farm roster", () => {
   it("raises a hand for input or approval and rests after completion", () => {
     expect(farmActivity({ ...root, hasPendingUserInput: true })).toBe("question");
     expect(farmActivity({ ...root, hasPendingApprovals: true })).toBe("question");
-    expect(farmActivity(root)).toBe("rest");
+    expect(farmActivity(root)).toBe("waiting");
+    const completed = {
+      ...root,
+      latestRun: {
+        runId: RunId.make("done"),
+        status: "completed" as const,
+        requestedAt: null,
+        startedAt: null,
+        completedAt: "2026-12-06T00:00:00.000Z",
+        assistantMessageId: null,
+      },
+    };
+    expect(farmActivity(completed)).toBe("rest");
+    expect(
+      farmActivity({ ...completed, latestRun: { ...completed.latestRun, status: "failed" } }),
+    ).toBe("offline");
   });
 
   it("counts provider subagents without duplicating child threads or treating commands as agents", () => {

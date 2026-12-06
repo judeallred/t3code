@@ -3,6 +3,7 @@ import { useGT, part, plural } from "gt-react";
 import { Maximize2Icon, Minimize2Icon, ChevronDownIcon } from "lucide-react";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { Menu, MenuTrigger, MenuPopup, MenuRadioGroup, MenuRadioItem } from "../../ui/menu";
+import { reconcileFleetPlots } from "./fleetLayout";
 import { drawFleet } from "./vesselRenderer";
 import { Button, InlineButton } from "../../ui/button";
 import { observeResize } from "~/lib/observeResize";
@@ -51,7 +52,7 @@ export function ThreadFarm({
   const setTheme = useFarmStore((state) => state.setTheme);
   const title =
     theme === "space" ? gt`Thread fleet` : theme === "navy" ? gt`Thread navy` : gt`Thread farm`;
-  const plots = useFarmStore((state) => state.plots);
+  const plots = useFarmStore((state) => (theme === "farm" ? state.plots : state.fleetPlots));
   const viewportRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engine = useRef<FarmEngine>({
@@ -86,10 +87,11 @@ export function ThreadFarm({
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Allocate persistent land as the live thread roster adds work; the canvas retires settled plots after harvest.
   useEffect(() => {
-    const previous = useFarmStore.getState().plots;
-    const next = reconcileFarmPlots(previous, tasks);
-    if (next !== previous) useFarmStore.getState().replacePlots(next);
-  }, [tasks]);
+    const previous = useFarmStore.getState()[theme === "farm" ? "plots" : "fleetPlots"];
+    const next =
+      theme === "farm" ? reconcileFarmPlots(previous, tasks) : reconcileFleetPlots(previous, tasks);
+    if (next !== previous) useFarmStore.getState().replacePlots(next, theme !== "farm");
+  }, [tasks, theme]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Own the canvas animation clock and visibility observers; no frame work runs while hidden or offscreen.
   useEffect(() => {
@@ -116,7 +118,7 @@ export function ThreadFarm({
     if (unobservedRetirements.length) {
       const next = { ...plots };
       for (const key of unobservedRetirements) delete next[key];
-      useFarmStore.getState().replacePlots(next);
+      useFarmStore.getState().replacePlots(next, theme !== "farm");
     }
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     let visible = true;
@@ -140,15 +142,15 @@ export function ThreadFarm({
       );
       if (expired.length) {
         engine.current.scenes = engine.current.scenes.filter((scene) => !expired.includes(scene));
-        const next = { ...useFarmStore.getState().plots };
+        const next = { ...useFarmStore.getState()[theme === "farm" ? "plots" : "fleetPlots"] };
         for (const scene of expired) delete next[scene.task.key];
-        useFarmStore.getState().replacePlots(next);
+        useFarmStore.getState().replacePlots(next, theme !== "farm");
       }
       const args = [
         ctx,
         engine.current.scenes,
         height,
-        reduced.matches ? 0 : Math.floor(time / 125),
+        reduced.matches ? 0 : theme === "farm" ? Math.floor(time / 125) : time / 125,
         time,
         engine.current.sidebarHoverPlotKey ?? useFarmHoverStore.getState().hovered,
         viewport(),
@@ -173,8 +175,19 @@ export function ThreadFarm({
                 (agent) => agent.activity === "working" || agent.activity === "question",
               )),
         );
+      const smooth =
+        theme !== "farm" &&
+        engine.current.scenes.some(
+          (scene) =>
+            scene.plot.y * FARM_TILE < view.bottom &&
+            (scene.plot.y + scene.plot.height) * FARM_TILE + 48 > view.top &&
+            (scene.harvestedAt !== undefined ||
+              scene.task.agents.some(
+                (agent) => agent.activity === "question" || agent.activity === "offline",
+              )),
+        );
       if (visible && document.visibilityState !== "hidden" && animated && !reduced.matches)
-        timer = window.setInterval(render, 125);
+        timer = window.setInterval(render, smooth ? 1000 / 30 : 125);
     };
     const stopObserving = observeIntersection(canvas, (entry) => {
       visible = entry.isIntersecting;
@@ -238,7 +251,7 @@ export function ThreadFarm({
         : activity === "waiting"
           ? gt`Waiting`
           : activity === "offline"
-            ? gt`Disconnected or limited`
+            ? gt`Blocked or disconnected`
             : gt`Resting`;
 
   return (
@@ -313,6 +326,7 @@ export function ThreadFarm({
                     current.key,
                     Math.round(current.x + (p.x - current.startX) / FARM_TILE),
                     Math.round(current.y + (p.y - current.startY) / FARM_TILE),
+                    theme !== "farm",
                   );
             }
             highlight(farmHitAt(engine.current.hits, p.x, p.y));
@@ -376,6 +390,7 @@ export function ThreadFarm({
                       plot.x +
                         (event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0),
                       plot.y + (event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0),
+                      theme !== "farm",
                     );
                 }}
               />
@@ -395,6 +410,7 @@ export function ThreadFarm({
                 gt`${plural({ count }, { one: part`${{ count }} agent`, other: part`${{ count }} agents` })}`}
               {hoverAgent?.model ? ` · ${hoverAgent.model}` : null}
             </div>
+            {hoverAgent?.detail ? <div className="line-clamp-2">{hoverAgent.detail}</div> : null}
           </>
         ) : tasks.length ? (
           gt`Hover to inspect · drag to move. Shift + arrows moves a focused plot.`

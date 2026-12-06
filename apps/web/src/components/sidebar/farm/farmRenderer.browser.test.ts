@@ -123,11 +123,11 @@ it("makes stronger models visibly larger while keeping every outline one pixel t
 it("shows a checked box for done workers instead of the question badge", () => {
   const ctx = canvasContext();
   const done = drawFarm(ctx, [scene("rest")], 176, 0, 0, null).find((hit) => hit.agent)!;
-  const checkX = done.x + 1 + 15;
-  const checkY = done.y + 27 - 17;
-  expect(pixel(ctx, checkX, checkY)).toEqual([135, 227, 164, 255]);
+  const checkX = done.x + 1 + 16;
+  const checkY = done.y + 27 - 18;
+  expect(pixel(ctx, checkX, checkY)).toEqual([160, 241, 186, 255]);
   drawFarm(ctx, [scene("question")], 176, 0, 0, null);
-  expect(pixel(ctx, checkX, checkY)).not.toEqual([135, 227, 164, 255]);
+  expect(pixel(ctx, checkX, checkY)).not.toEqual([160, 241, 186, 255]);
 });
 
 it("adds subpixel farm detail at double raster density without changing hit coordinates", () => {

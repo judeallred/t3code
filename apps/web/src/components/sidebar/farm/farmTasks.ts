@@ -21,7 +21,11 @@ export function farmActivity(thread: EnvironmentThreadShell): FarmActivity {
     case "reconnecting":
       return "offline";
     default:
-      return "rest";
+      return thread.latestRun?.status === "completed"
+        ? "rest"
+        : thread.latestRun?.status === "failed"
+          ? "offline"
+          : "waiting";
   }
 }
 
@@ -70,6 +74,7 @@ export function farmTasks(
       title: thread.title,
       provider: providerName(thread),
       model: thread.modelSelection.model,
+      detail: thread.runtime?.lastError ?? null,
       activity: farmActivity(thread),
     }));
     const known = new Set(group.map((thread) => String(thread.id)));
@@ -84,7 +89,6 @@ export function farmTasks(
         ref: scopeThreadRef(root.environmentId, root.id),
         title: work.description ?? root.title,
         provider: providerName(root),
-        model: root.modelSelection.model,
         activity: "working",
       });
     }

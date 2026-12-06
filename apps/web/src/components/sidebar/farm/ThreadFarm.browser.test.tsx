@@ -32,7 +32,7 @@ function farmState() {
   style.textContent = appCss;
   document.head.append(style);
   const previous = useFarmStore.getState();
-  useFarmStore.setState({ plots: {}, open: false, theme: "farm" });
+  useFarmStore.setState({ plots: {}, fleetPlots: {}, open: false, theme: "farm" });
   return {
     [Symbol.dispose]: () => {
       style.remove();
@@ -191,4 +191,20 @@ it("opens themes on hover and preserves thread positions and navigation across t
   screen.getByRole("button", { name: task.title }).element().focus();
   await userEvent.keyboard("{Enter}");
   expect(open).toHaveBeenCalledWith(expect.anything(), ref);
+});
+
+it("animates blocked ships between the old coarse frame ticks", async () => {
+  using _state = farmState();
+  using _timers = fakeTimers({ now: 0 });
+  useFarmStore.setState({ theme: "space" });
+  await using screen = await render(
+    <ThreadFarm tasks={[task]} retiredKeys={retired} onThreadClick={vi.fn()} />,
+    { container: farmHost() },
+  );
+  const canvas = screen.container.querySelector("canvas")!;
+  const ctx = canvas.getContext("2d")!;
+  const before = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  await act(() => vi.advanceTimersByTimeAsync(50));
+  const after = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  expect(after.some((value, index) => value !== before[index])).toBe(true);
 });

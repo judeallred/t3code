@@ -8,6 +8,7 @@ export interface FarmAgent {
   readonly title: string;
   readonly provider: string;
   readonly model?: string;
+  readonly detail?: string | null;
   readonly activity: FarmActivity;
 }
 export interface FarmTask {

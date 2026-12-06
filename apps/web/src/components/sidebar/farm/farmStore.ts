@@ -8,9 +8,10 @@ interface FarmState {
   readonly theme: FarmTheme;
   readonly setTheme: (theme: FarmTheme) => void;
   readonly plots: Readonly<Record<string, FarmPlot>>;
+  readonly fleetPlots: Readonly<Record<string, FarmPlot>>;
   readonly toggle: () => void;
-  readonly replacePlots: (plots: Readonly<Record<string, FarmPlot>>) => void;
-  readonly move: (key: string, x: number, y: number) => void;
+  readonly replacePlots: (plots: Readonly<Record<string, FarmPlot>>, fleet?: boolean) => void;
+  readonly move: (key: string, x: number, y: number, fleet?: boolean) => void;
 }
 export const useFarmStore = create<FarmState>()(
   persist(
@@ -19,18 +20,17 @@ export const useFarmStore = create<FarmState>()(
       theme: "farm",
       setTheme: (theme) => set({ theme }),
       plots: {},
+      fleetPlots: {},
       toggle: () => set((state) => ({ open: !state.open })),
-      replacePlots: (plots) => set({ plots }),
-      move: (key, x, y) => {
+      replacePlots: (plots, fleet = false) => set(fleet ? { fleetPlots: plots } : { plots }),
+      move: (key, x, y, fleet = false) => {
         const state = get();
-        const plot = state.plots[key];
-        if (
-          !plot ||
-          (plot.x === x && plot.y === y) ||
-          !canPlacePlot({ ...plot, x, y }, state.plots, key)
-        )
+        const plots = fleet ? state.fleetPlots : state.plots;
+        const plot = plots[key];
+        if (!plot || (plot.x === x && plot.y === y) || !canPlacePlot({ ...plot, x, y }, plots, key))
           return;
-        set({ plots: { ...state.plots, [key]: { ...plot, x, y } } });
+        const next = { ...plots, [key]: { ...plot, x, y } };
+        set(fleet ? { fleetPlots: next } : { plots: next });
       },
     }),
     {

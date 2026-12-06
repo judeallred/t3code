@@ -23892,7 +23892,6 @@
   "8aac3b9c469bca16": "T3 update failed",
   "da0535c420f55bed": "Building…",
   "640f657b8abbae87": "Restart T3",
-  "964473ec1070a907": "Disconnected or limited",
   "3a7a40d2149e61ac": "Resting",
   "90d77cfbc482b1f8": "Thread farm",
   "e77045250cda8ba4": "Hover to inspect · drag to move. Shift + arrows moves a focused plot.",
@@ -23907,5 +23906,6 @@
   "184584cd95947d00": "Navy",
   "089959efd8d9a31a": "Shrink visualizer",
   "1d473ff973d6d821": "Expand visualizer",
-  "80bb631c770b8f5e": "New threads will join your fleet here."
+  "80bb631c770b8f5e": "New threads will join your fleet here.",
+  "cccb1bd8d56baba2": "Blocked or disconnected"
 }

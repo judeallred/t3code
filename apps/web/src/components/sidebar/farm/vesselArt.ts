@@ -1,4 +1,5 @@
 import type { FarmAgent } from "./farmModel";
+import { statusSign } from "./statusSign";
 
 export function shipLook(agent: FarmAgent) {
   const name = agent.provider.toLowerCase();
@@ -10,7 +11,6 @@ export function shipLook(agent: FarmAgent) {
     return { hull: "#c48d70", light: "#f0c7a2", dark: "#76503f", kind: 2 };
   return { hull: "#9ba9be", light: "#d6dfeb", dark: "#4d596f", kind: 0 };
 }
-
 function polygon(
   ctx: CanvasRenderingContext2D,
   points: readonly (readonly [number, number])[],
@@ -28,46 +28,117 @@ function polygon(
     ctx.stroke();
   }
 }
+function emblem(
+  ctx: CanvasRenderingContext2D,
+  livery: { color: string; kind: number },
+  x: number,
+  y: number,
+) {
+  ctx.fillStyle = livery.color;
+  if (livery.kind % 3 === 0) ctx.fillRect(x - 2, y - 2, 4, 4);
+  else if (livery.kind % 3 === 1)
+    polygon(
+      ctx,
+      [
+        [x, y - 3],
+        [x + 3, y],
+        [x, y + 3],
+        [x - 3, y],
+      ],
+      livery.color,
+    );
+  else {
+    ctx.fillRect(x - 3, y - 2, 2, 4);
+    ctx.fillRect(x + 1, y - 2, 2, 4);
+  }
+}
 
 export function spacecraft(
   ctx: CanvasRenderingContext2D,
   agent: FarmAgent,
   frame: number,
   outline: string,
+  livery: { color: string; kind: number },
 ) {
   const look = shipLook(agent);
-  const rect = (color: string, x: number, y: number, w: number, h: number) => {
+  const rect = (color: string, x: number, y: number, width: number, height: number) => {
     ctx.fillStyle = color;
-    ctx.fillRect(x, y, w, h);
+    ctx.fillRect(x, y, width, height);
   };
   if (agent.activity === "working") {
-    const thrust = 5 + (frame % 8 < 4 ? 3 : 0);
-    for (const x of [-10, 8]) {
-      polygon(
-        ctx,
-        [
-          [x, 16],
-          [x + 4, 16],
-          [x + 2, 17 + thrust],
-        ],
-        "#4ba4da",
-      );
-      rect("#c5f2ff", x + 1, 16, 2, thrust / 2);
-    }
+    const thrust = 8 + Math.sin(frame * 1.3) * 2;
+    polygon(
+      ctx,
+      [
+        [-23, -4],
+        [-23, 4],
+        [-24 - thrust, 0],
+      ],
+      "#418ccc",
+    );
+    polygon(
+      ctx,
+      [
+        [-23, -2],
+        [-23, 2],
+        [-26 - thrust / 2, 0],
+      ],
+      "#bdefff",
+    );
   }
   if (look.kind === 1) {
     polygon(
       ctx,
       [
-        [0, -23],
-        [9, -16],
+        [-14, -5],
+        [-8, -13],
+        [5, -13],
+        [14, -5],
+      ],
+      look.hull,
+      outline,
+    );
+    polygon(
+      ctx,
+      [
+        [-24, -4],
         [17, -4],
-        [19, 8],
-        [10, 17],
-        [-10, 17],
-        [-19, 8],
-        [-17, -4],
-        [-9, -16],
+        [25, 0],
+        [17, 6],
+        [-20, 6],
+        [-25, 1],
+      ],
+      look.hull,
+      outline,
+    );
+    rect(look.dark, -20, 2, 37, 3);
+    rect(look.light, -18, -3, 35, 0.5);
+    rect("#213f4e", -6, -11, 10, 5);
+    rect("#91cfdb", -5, -10, 8, 1);
+  } else if (look.kind === 2) {
+    polygon(
+      ctx,
+      [
+        [-20, -5],
+        [-9, -10],
+        [9, -8],
+        [21, -3],
+        [25, 2],
+        [14, 8],
+        [-12, 8],
+        [-22, 3],
+      ],
+      look.hull,
+      outline,
+    );
+    polygon(
+      ctx,
+      [
+        [-17, 4],
+        [-6, 8],
+        [-12, 14],
+        [-21, 12],
+        [-23, 7],
       ],
       look.dark,
       outline,
@@ -75,71 +146,33 @@ export function spacecraft(
     polygon(
       ctx,
       [
-        [0, -20],
-        [8, -13],
-        [14, 0],
-        [13, 10],
-        [6, 15],
-        [-6, 15],
-        [-13, 10],
-        [-14, 0],
-        [-8, -13],
-      ],
-      look.hull,
-    );
-    rect(look.light, -9, -8, 18, 1);
-    rect(look.light, -13, 1, 26, 1);
-    rect(look.light, -9, 10, 18, 0.5);
-  } else if (look.kind === 2) {
-    for (const side of [-1, 1]) {
-      polygon(
-        ctx,
-        [
-          [side * 6, -12],
-          [side * 16, -16],
-          [side * 19, -11],
-          [side * 14, 2],
-          [side * 20, 12],
-          [side * 15, 18],
-          [side * 8, 9],
-        ],
-        look.hull,
-        outline,
-      );
-      rect(look.light, side < 0 ? -18 : 13, 7, 5, 1);
-    }
-    polygon(
-      ctx,
-      [
-        [0, -22],
-        [8, -16],
-        [9, 8],
-        [4, 18],
-        [-4, 18],
-        [-9, 8],
-        [-8, -16],
+        [-6, 5],
+        [5, 6],
+        [0, 14],
+        [-7, 16],
+        [-13, 13],
       ],
       look.hull,
       outline,
     );
-    rect(look.light, -4, -16, 1, 28);
+    rect(look.light, -10, -7, 16, 0.5);
+    rect("#203b46", 5, -5, 9, 4);
+    rect("#a6e3df", 6, -4, 6, 1);
+    rect(livery.color, -19, 9, 5, 1);
+    rect(livery.color, -7, 12, 5, 1);
   } else {
     polygon(
       ctx,
       [
-        [0, -24],
-        [7, -16],
-        [8, -4],
-        [17, 6],
-        [18, 16],
-        [8, 12],
-        [6, 19],
-        [-6, 19],
-        [-8, 12],
-        [-18, 16],
-        [-17, 6],
-        [-8, -4],
-        [-7, -16],
+        [-21, -6],
+        [-11, -6],
+        [-7, -13],
+        [-3, -13],
+        [2, -6],
+        [14, -5],
+        [25, 1],
+        [15, 7],
+        [-20, 7],
       ],
       look.hull,
       outline,
@@ -147,28 +180,26 @@ export function spacecraft(
     polygon(
       ctx,
       [
-        [0, -20],
-        [4, -13],
-        [5, 10],
-        [-5, 10],
-        [-4, -13],
+        [-17, 5],
+        [-7, 5],
+        [-12, 13],
+        [-19, 13],
       ],
       look.dark,
+      outline,
     );
-    rect(look.light, -16, 8, 7, 1);
-    rect(look.light, 9, 8, 7, 1);
-    rect(look.light, -6, -10, 1, 9);
+    rect(look.light, -17, -5, 28, 0.5);
+    rect("#223348", 10, -3, 9, 4);
+    rect("#a6d9ea", 11, -2, 6, 1);
+    rect(look.dark, -15, 4, 27, 2);
   }
-  rect("#1a2c40", -4, -12, 8, 6);
-  rect("#89d8e9", -3, -11, 6, 2);
-  rect("#d9f5f0", -3, -11, 2, 0.5);
-  rect(look.dark, -5, 2, 10, 8);
-  rect(look.light, -3, 4, 6, 0.5);
-  for (const x of [-10, 8]) {
-    rect("#263348", x, 13, 4, 4);
-    rect(agent.activity === "working" ? "#a0e8ff" : "#46556a", x + 1, 16, 2, 1);
-  }
-  rect("#dfae6a", 3, 7, 1, 1);
+  rect("#223043", -24, -3, 4, 6);
+  rect(agent.activity === "working" ? "#a0e8ff" : "#46556a", -24, -2, 2, 4);
+  rect(livery.color, -15, 0, 13, 1.5);
+  rect(look.dark, -13, -4, 6, 3);
+  emblem(ctx, livery, -9, -2);
+  rect(look.light, 0, 4, 1, 1);
+  rect("#dfae6a", 3, 4, 1, 1);
 }
 
 export function sailingShip(
@@ -176,100 +207,119 @@ export function sailingShip(
   agent: FarmAgent,
   frame: number,
   outline: string,
+  livery: { color: string; kind: number },
 ) {
   const look = shipLook(agent);
   const working = agent.activity === "working";
   if (working) {
-    ctx.strokeStyle = "#6babb6";
-    ctx.lineWidth = 0.5;
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(side * 8, 12);
-      ctx.lineTo(side * (13 + (frame % 4)), 25);
-      ctx.stroke();
-    }
+    ctx.fillStyle = "#6babb6";
+    for (let i = 0; i < 4; i++) ctx.fillRect(-30 - i * 3 - (frame % 8) / 2, 13 + (i % 2), 4, 0.5);
   }
   polygon(
     ctx,
     [
-      [0, -24],
-      [8, -15],
-      [11, 7],
-      [8, 18],
-      [3, 23],
-      [-3, 23],
-      [-8, 18],
-      [-11, 7],
-      [-8, -15],
+      [-23, 3],
+      [22, 3],
+      [17, 14],
+      [-15, 14],
+      [-22, 9],
     ],
-    "#533e30",
+    "#68432b",
     outline,
   );
   polygon(
     ctx,
     [
-      [0, -21],
-      [6, -13],
-      [8, 8],
-      [5, 17],
-      [-5, 17],
-      [-8, 8],
-      [-6, -13],
+      [-20, 4],
+      [20, 4],
+      [17, 8],
+      [-18, 8],
     ],
-    "#b88b56",
+    "#bd8d51",
   );
-  ctx.fillStyle = "#d4af76";
-  ctx.fillRect(-4, -11, 8, 27);
-  ctx.fillStyle = "#795532";
-  for (let y = -10; y < 17; y += 4) ctx.fillRect(-6, y, 12, 0.5);
-  ctx.fillStyle = "#5a3925";
-  ctx.fillRect(-9, 12, 18, 4);
-  ctx.fillStyle = look.hull;
-  ctx.fillRect(-8, 16, 16, 2);
-  const masts = look.kind === 0 ? [-12, 0, 11] : look.kind === 1 ? [-7, 8] : [0];
-  for (const y of masts) {
-    ctx.fillStyle = "#49372b";
-    ctx.fillRect(-0.5, y - 7, 1, 13);
-    ctx.fillStyle = "#ddd4af";
-    if (working) {
-      const billow = frame % 12 < 6 ? 1 : 0;
-      polygon(
-        ctx,
-        [
-          [-12, y - 5],
-          [11, y - 5],
-          [13, y + billow],
-          [9, y + 4],
-          [-9, y + 4],
-          [-13, y],
-        ],
-        "#e7dfc1",
-        "#8c846c",
-      );
-      ctx.fillStyle = "#f6eed3";
-      ctx.fillRect(-10, y - 4, 19, 0.5);
-      ctx.fillStyle = "#b8b29c";
-      ctx.fillRect(0, y - 3, 0.5, 6);
-    } else {
-      ctx.fillRect(-10, y - 2, 20, 2);
-      ctx.fillStyle = "#a9a48c";
-      ctx.fillRect(-9, y - 1, 18, 0.5);
-    }
-    ctx.fillStyle = "#5b4732";
-    ctx.fillRect(-13, y - 5, 26, 0.5);
+  ctx.fillStyle = "#dab77c";
+  ctx.fillRect(-20, 3, 39, 1);
+  ctx.fillStyle = livery.color;
+  ctx.fillRect(-18, 8, 36, 1.5);
+  ctx.fillStyle = "#382b24";
+  ctx.fillRect(-16, 12, 31, 1);
+  for (let x = -15; x < 17; x += 6) {
+    ctx.fillStyle = "#352a27";
+    ctx.fillRect(x, 10, 2, 1.5);
   }
-  polygon(
-    ctx,
-    [
-      [0, -24],
-      [6, -22],
-      [0, -19],
-    ],
-    look.hull,
-  );
-  ctx.fillStyle = "#292e2e";
-  for (const side of [-1, 1])
-    for (let y = -5; y < 12; y += 5) ctx.fillRect(side < 0 ? -8 : 7, y, 1.5, 1.5);
+  const masts = look.kind === 0 ? [-14, -2, 10] : look.kind === 1 ? [-9, 7] : [-1];
+  for (const [index, x] of masts.entries()) {
+    const top = -20 + (index === 0 ? 2 : 0);
+    ctx.fillStyle = "#5b4029";
+    ctx.fillRect(x, top, 1, 24);
+    ctx.strokeStyle = "#84735b";
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(x, top);
+    ctx.lineTo(x - 10, 3);
+    ctx.moveTo(x, top);
+    ctx.lineTo(x + 11, 3);
+    ctx.stroke();
+    for (const y of [top + 4, top + 12]) {
+      ctx.fillStyle = "#563e2b";
+      ctx.fillRect(x - 6, y - 1, 13, 0.75);
+      if (working) {
+        const billow = Math.sin(frame / 6 + index) * 0.5;
+        polygon(
+          ctx,
+          [
+            [x - 5, y],
+            [x + 5, y],
+            [x + 7 + billow, y + 5],
+            [x + 4, y + 8],
+            [x - 5, y + 7],
+          ],
+          "#e9e1c5",
+          "#9e947a",
+        );
+        ctx.fillStyle = "#fff1d3";
+        ctx.fillRect(x - 4, y + 1, 8, 0.5);
+        ctx.fillStyle = "#c5ba9d";
+        ctx.fillRect(x + 4, y + 2, 0.5, 4);
+        emblem(ctx, livery, x, y + 4);
+      } else {
+        ctx.fillStyle = "#ddd4b8";
+        ctx.fillRect(x - 5, y, 11, 1.5);
+        ctx.fillStyle = "#a89b80";
+        ctx.fillRect(x - 4, y + 1, 9, 0.5);
+      }
+    }
+    polygon(
+      ctx,
+      [
+        [x + 1, top],
+        [x + 7, top + 1],
+        [x + 1, top + 3],
+      ],
+      livery.color,
+    );
+  }
+  ctx.strokeStyle = "#68432b";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(18, 3);
+  ctx.lineTo(29, -3);
+  ctx.stroke();
+  ctx.fillStyle = "#977047";
+  ctx.fillRect(-21, -1, 8, 4);
+  if (look.kind === 2) {
+    for (let x = -12; x < 16; x += 7) {
+      const stroke = working ? Math.sin(frame / 4) * 4 : 0;
+      ctx.strokeStyle = "#d2ab6c";
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      ctx.moveTo(x, 7);
+      ctx.lineTo(x - 4 + stroke, 17);
+      ctx.stroke();
+      ctx.fillStyle = "#c5a36d";
+      ctx.fillRect(x - 5 + stroke, 16, 3, 1.5);
+    }
+  }
 }
 
 export function signal(
@@ -281,34 +331,14 @@ export function signal(
 ) {
   if (agent.activity !== "question" && agent.activity !== "offline" && agent.activity !== "rest")
     return;
-  ctx.translate(x - 13, y + 13);
-  ctx.fillStyle = "#172832";
-  ctx.fillRect(6, -26, 14, 20);
+  ctx.translate(x - 14, y + 13);
+  statusSign(agent.activity, (color, dx, dy, width, height, pulsing) => {
+    ctx.globalAlpha = pulsing ? 0.85 + Math.sin(frame / 5) ** 2 * 0.15 : 1;
+    ctx.fillStyle = color;
+    ctx.fillRect(dx, dy, width, height);
+  });
+  ctx.globalAlpha = 1;
   ctx.strokeStyle = shipLook(agent).light;
   ctx.lineWidth = 0.5;
-  ctx.strokeRect(6, -26, 14, 20);
-  ctx.fillStyle = "#52646b";
-  ctx.fillRect(7, -24, 0.5, 16);
-  ctx.fillRect(7, -7.5, 12, 0.5);
-  if (agent.activity === "rest") {
-    ctx.strokeStyle = "#b7d9c1";
-    ctx.lineWidth = 0.5;
-    ctx.strokeRect(8.5, -22, 10, 12);
-    ctx.strokeStyle = "#87e3a4";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(9, -15);
-    ctx.lineTo(12, -12);
-    ctx.lineTo(17, -19);
-    ctx.stroke();
-  } else {
-    ctx.globalAlpha *= 0.65 + Math.sin(frame / 5) ** 2 * 0.35;
-    ctx.fillStyle = "#f2ca72";
-    ctx.fillRect(9, -22, 6, 1);
-    ctx.fillRect(8, -21, 1, 2);
-    ctx.fillRect(15, -21, 1, 4);
-    ctx.fillRect(11, -17, 4, 1);
-    ctx.fillRect(10, -16, 1, 4);
-    ctx.fillRect(10, -10, 2, 2);
-  }
+  ctx.strokeRect(4, -26, 20, 20);
 }

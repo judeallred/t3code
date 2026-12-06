@@ -1,3 +1,4 @@
+import { statusSign } from "./statusSign";
 import type { FarmAgent } from "./farmModel";
 
 const palette = {
@@ -145,33 +146,16 @@ function robotArtwork(agent: FarmAgent, frame: number): PixelRect[] {
     rect(shadow, 13, 21, 3, 1);
   }
   if (agent.activity === "question" || agent.activity === "rest") {
-    rect(palette.ink, 6, -26, 14, 20);
-    rect("#33444a", 7, -25, 12, 1);
     if (agent.activity === "question") {
       rect(shell, 0, 2, 2, 12);
       rect(accent, 0, 0, 4, 3);
       rect(palette.ink, 1, 0, 2, 1);
-      pulsing = true;
-      rect(palette.gold, 9, -22, 6, 1);
-      rect(palette.gold, 8, -21, 1, 2);
-      rect(palette.gold, 15, -21, 1, 4);
-      rect(palette.gold, 14, -17, 1, 1);
-      rect(palette.gold, 11, -16, 4, 1);
-      rect(palette.gold, 10, -15, 2, 3);
-      rect(palette.gold, 10, -10, 2, 2);
-      pulsing = false;
-    } else {
-      rect(palette.white, 8, -22, 10, 12);
-      rect(palette.ink, 9, -21, 8, 10);
-      rect(palette.done, 9, -15, 1, 2);
-      rect(palette.done, 10, -14, 1, 2);
-      rect(palette.done, 11, -13, 1, 1);
-      rect(palette.done, 12, -14, 1, 1);
-      rect(palette.done, 13, -15, 1, 1);
-      rect(palette.done, 14, -16, 1, 1);
-      rect(palette.done, 15, -17, 1, 1);
-      rect(palette.done, 16, -19, 1, 2);
     }
+    statusSign(agent.activity, (color, dx, dy, w, h, pulse) => {
+      pulsing = pulse ?? false;
+      rect(color, dx, dy, w, h);
+      pulsing = false;
+    });
   } else if (working) {
     rect(accent, 17, 10 + step, 3, 4);
     rect(palette.rim, 21, 8 + step, 2, 14);
@@ -285,7 +269,7 @@ export function drawRobot(
   ctx.fillStyle = look.outline;
   for (const edge of sprite.outline) ctx.fillRect(x + edge.x, y + edge.y, edge.width, 1);
   for (const pixel of sprite.pixels) {
-    ctx.globalAlpha = pixel.pulsing ? 0.6 + 0.4 * Math.sin(frame / 2) ** 2 : 1;
+    ctx.globalAlpha = pixel.pulsing ? 0.85 + 0.15 * Math.sin(frame / 2) ** 2 : 1;
     ctx.fillStyle = pixel.color;
     ctx.fillRect(x + pixel.x, y + pixel.y, pixel.width, pixel.height);
   }
@@ -298,10 +282,10 @@ export function drawRobot(
       ctx.fillRect(x + left, y + top, w * scale, h * scale);
     };
     ctx.fillStyle = "#52646b";
-    detail(7, -24, 0.5, 16);
-    detail(7, -7.5, 12, 0.5);
+    detail(5, -24, 0.5, 16);
+    detail(5, -7.5, 18, 0.5);
     ctx.fillStyle = "#81969d";
-    for (const dx of [7.5, 18]) {
+    for (const dx of [5.5, 22]) {
       detail(dx, -24.5, 0.5, 0.5);
       detail(dx, -8.5, 0.5, 0.5);
     }
