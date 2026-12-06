@@ -152,19 +152,24 @@ function robotArtwork(agent: FarmAgent, frame: number): PixelRect[] {
       rect(accent, 0, 0, 4, 3);
       rect(palette.ink, 1, 0, 2, 1);
       pulsing = true;
-      rect(palette.gold, 8, -22, 8, 2);
-      rect(palette.gold, 14, -20, 2, 4);
-      rect(palette.gold, 10, -16, 6, 2);
-      rect(palette.gold, 10, -14, 2, 2);
+      rect(palette.gold, 9, -22, 6, 1);
+      rect(palette.gold, 8, -21, 1, 2);
+      rect(palette.gold, 15, -21, 1, 4);
+      rect(palette.gold, 14, -17, 1, 1);
+      rect(palette.gold, 11, -16, 4, 1);
+      rect(palette.gold, 10, -15, 2, 3);
       rect(palette.gold, 10, -10, 2, 2);
       pulsing = false;
     } else {
       rect(palette.white, 8, -22, 10, 12);
       rect(palette.ink, 9, -21, 8, 10);
-      rect(palette.done, 9, -15, 2, 2);
-      rect(palette.done, 11, -13, 2, 2);
-      rect(palette.done, 13, -15, 2, 2);
-      rect(palette.done, 15, -17, 2, 2);
+      rect(palette.done, 9, -15, 1, 2);
+      rect(palette.done, 10, -14, 1, 2);
+      rect(palette.done, 11, -13, 1, 1);
+      rect(palette.done, 12, -14, 1, 1);
+      rect(palette.done, 13, -15, 1, 1);
+      rect(palette.done, 14, -16, 1, 1);
+      rect(palette.done, 15, -17, 1, 1);
       rect(palette.done, 16, -19, 1, 2);
     }
   } else if (working) {
@@ -285,4 +290,20 @@ export function drawRobot(
     ctx.fillRect(x + pixel.x, y + pixel.y, pixel.width, pixel.height);
   }
   ctx.globalAlpha = 1;
+  if (agent.activity === "question" || agent.activity === "rest") {
+    const scale = robotScale(agent.model);
+    const detail = (dx: number, dy: number, w: number, h: number) => {
+      const left = Math.round(((dx - 10) * scale + 10) * 2) / 2;
+      const top = Math.round(((dy - 22) * scale + 22) * 2) / 2;
+      ctx.fillRect(x + left, y + top, w * scale, h * scale);
+    };
+    ctx.fillStyle = "#52646b";
+    detail(7, -24, 0.5, 16);
+    detail(7, -7.5, 12, 0.5);
+    ctx.fillStyle = "#81969d";
+    for (const dx of [7.5, 18]) {
+      detail(dx, -24.5, 0.5, 0.5);
+      detail(dx, -8.5, 0.5, 0.5);
+    }
+  }
 }

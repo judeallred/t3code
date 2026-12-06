@@ -129,3 +129,16 @@ it("shows a checked box for done workers instead of the question badge", () => {
   drawFarm(ctx, [scene("question")], 176, 0, 0, null);
   expect(pixel(ctx, checkX, checkY)).not.toEqual([135, 227, 164, 255]);
 });
+
+it("adds subpixel farm detail at double raster density without changing hit coordinates", () => {
+  const normal = canvasContext();
+  const fine = canvasContext();
+  fine.canvas.width *= 2;
+  fine.canvas.height *= 2;
+  const plot = scene("rest");
+  const regularHits = drawFarm(normal, [plot], 176, 0, 0, null);
+  const fineHits = drawFarm(fine, [plot], 176, 0, 0, null);
+  expect(fineHits).toEqual(regularHits);
+  expect(pixel(fine, 34, 34)).not.toEqual(pixel(fine, 34, 35));
+  expect(pixel(fine, 32, 32)).toEqual(pixel(normal, 16, 16));
+});

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import { useGT, part, plural } from "gt-react";
-import { Maximize2Icon, Minimize2Icon } from "lucide-react";
+import { Maximize2Icon, Minimize2Icon, ChevronDownIcon } from "lucide-react";
 import type { ScopedThreadRef } from "@t3tools/contracts";
-import { Button } from "../../ui/button";
+import { Menu, MenuTrigger, MenuPopup, MenuRadioGroup, MenuRadioItem } from "../../ui/menu";
+import { drawFleet } from "./vesselRenderer";
+import { Button, InlineButton } from "../../ui/button";
 import { observeResize } from "~/lib/observeResize";
 import { observeIntersection } from "~/lib/observeIntersection";
 import { cn } from "~/lib/utils";
@@ -45,6 +47,10 @@ export function ThreadFarm({
   readonly onThreadClick: (event: MouseEvent, ref: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
+  const theme = useFarmStore((state) => state.theme);
+  const setTheme = useFarmStore((state) => state.setTheme);
+  const title =
+    theme === "space" ? gt`Thread fleet` : theme === "navy" ? gt`Thread navy` : gt`Thread farm`;
   const plots = useFarmStore((state) => state.plots);
   const viewportRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -138,7 +144,7 @@ export function ThreadFarm({
         for (const scene of expired) delete next[scene.task.key];
         useFarmStore.getState().replacePlots(next);
       }
-      engine.current.hits = drawFarm(
+      const args = [
         ctx,
         engine.current.scenes,
         height,
@@ -147,7 +153,8 @@ export function ThreadFarm({
         engine.current.sidebarHoverPlotKey ?? useFarmHoverStore.getState().hovered,
         viewport(),
         engine.current.activePlotKey,
-      );
+      ] as const;
+      engine.current.hits = theme === "farm" ? drawFarm(...args) : drawFleet(...args, theme);
     };
     engine.current.draw = render;
     const schedule = () => {
@@ -155,15 +162,17 @@ export function ThreadFarm({
       timer = undefined;
       render();
       const view = viewport();
-      const animated = engine.current.scenes.some(
-        (scene) =>
-          scene.plot.y * FARM_TILE < view.bottom &&
-          (scene.plot.y + scene.plot.height) * FARM_TILE + 48 > view.top &&
-          (scene.harvestedAt !== undefined ||
-            scene.task.agents.some(
-              (agent) => agent.activity === "working" || agent.activity === "question",
-            )),
-      );
+      const animated =
+        theme !== "farm" ||
+        engine.current.scenes.some(
+          (scene) =>
+            scene.plot.y * FARM_TILE < view.bottom &&
+            (scene.plot.y + scene.plot.height) * FARM_TILE + 48 > view.top &&
+            (scene.harvestedAt !== undefined ||
+              scene.task.agents.some(
+                (agent) => agent.activity === "working" || agent.activity === "question",
+              )),
+        );
       if (visible && document.visibilityState !== "hidden" && animated && !reduced.matches)
         timer = window.setInterval(render, 125);
     };
@@ -185,7 +194,7 @@ export function ThreadFarm({
       document.removeEventListener("visibilitychange", schedule);
       reduced.removeEventListener("change", schedule);
     };
-  }, [tasks, plots, retiredKeys, height]);
+  }, [tasks, plots, retiredKeys, height, theme]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Redraw the imperative canvas when sidebar selection or hover changes, including farms with no animation clock.
   useEffect(() => {
@@ -234,17 +243,35 @@ export function ThreadFarm({
 
   return (
     <section
-      aria-label={gt`Thread farm`}
+      aria-label={title}
       className="mt-2 overflow-hidden rounded-lg border border-sidebar-border bg-sidebar"
     >
       <div className="flex items-center justify-between gap-2 px-2 py-1 text-xs text-sidebar-muted-foreground">
-        <span>
-          {gt`Thread farm`} · {tasks.length}
-        </span>
+        <div className="flex min-w-0 items-center gap-1">
+          <Menu>
+            <MenuTrigger openOnHover render={<InlineButton />} aria-label={gt`Visualizer theme`}>
+              {title}
+              <ChevronDownIcon className="size-3" />
+            </MenuTrigger>
+            <MenuPopup align="start" width="content">
+              <MenuRadioGroup
+                value={theme}
+                onValueChange={(value) => {
+                  if (value === "farm" || value === "space" || value === "navy") setTheme(value);
+                }}
+              >
+                <MenuRadioItem closeOnClick value="farm">{gt`Farm`}</MenuRadioItem>
+                <MenuRadioItem closeOnClick value="space">{gt`Space`}</MenuRadioItem>
+                <MenuRadioItem closeOnClick value="navy">{gt`Navy`}</MenuRadioItem>
+              </MenuRadioGroup>
+            </MenuPopup>
+          </Menu>
+          <span>· {tasks.length}</span>
+        </div>
         <Button
           variant="ghost-muted"
           size="icon-micro"
-          aria-label={expanded ? gt`Shrink farm` : gt`Expand farm`}
+          aria-label={expanded ? gt`Shrink visualizer` : gt`Expand visualizer`}
           onClick={() => setExpanded(!expanded)}
         >
           {expanded ? <Minimize2Icon /> : <Maximize2Icon />}
@@ -307,8 +334,8 @@ export function ThreadFarm({
         >
           <canvas
             ref={canvasRef}
-            width={FARM_WIDTH}
-            height={height}
+            width={FARM_WIDTH * 2}
+            height={height * 2}
             aria-hidden
             className="block h-auto w-full [image-rendering:pixelated]"
           />
@@ -371,8 +398,10 @@ export function ThreadFarm({
           </>
         ) : tasks.length ? (
           gt`Hover to inspect · drag to move. Shift + arrows moves a focused plot.`
-        ) : (
+        ) : theme === "farm" ? (
           gt`New threads will plant their first crops here.`
+        ) : (
+          gt`New threads will join your fleet here.`
         )}
       </div>
     </section>

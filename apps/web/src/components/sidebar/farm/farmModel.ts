@@ -1,3 +1,4 @@
+export type FarmTheme = "farm" | "space" | "navy";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 
 export type FarmActivity = "working" | "question" | "waiting" | "rest" | "offline";

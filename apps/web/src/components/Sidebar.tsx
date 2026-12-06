@@ -3299,7 +3299,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             <SidebarThreadHeader
               farmToggle={
                 <SidebarHeaderIconButton
-                  label={farmOpen ? gt`Hide thread farm` : gt`Show thread farm`}
+                  label={farmOpen ? gt`Hide work visualizer` : gt`Show work visualizer`}
                   aria-expanded={farmOpen}
                   onClick={toggleFarm}
                 >

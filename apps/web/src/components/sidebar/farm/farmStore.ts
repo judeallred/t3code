@@ -1,10 +1,12 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { resolveStorage } from "~/lib/storage";
-import { canPlacePlot, type FarmPlot } from "./farmModel";
+import { canPlacePlot, type FarmPlot, type FarmTheme } from "./farmModel";
 
 interface FarmState {
   readonly open: boolean;
+  readonly theme: FarmTheme;
+  readonly setTheme: (theme: FarmTheme) => void;
   readonly plots: Readonly<Record<string, FarmPlot>>;
   readonly toggle: () => void;
   readonly replacePlots: (plots: Readonly<Record<string, FarmPlot>>) => void;
@@ -14,6 +16,8 @@ export const useFarmStore = create<FarmState>()(
   persist(
     (set, get) => ({
       open: false,
+      theme: "farm",
+      setTheme: (theme) => set({ theme }),
       plots: {},
       toggle: () => set((state) => ({ open: !state.open })),
       replacePlots: (plots) => set({ plots }),

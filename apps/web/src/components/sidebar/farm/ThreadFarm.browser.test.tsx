@@ -32,7 +32,7 @@ function farmState() {
   style.textContent = appCss;
   document.head.append(style);
   const previous = useFarmStore.getState();
-  useFarmStore.setState({ plots: {}, open: false });
+  useFarmStore.setState({ plots: {}, open: false, theme: "farm" });
   return {
     [Symbol.dispose]: () => {
       style.remove();
@@ -156,7 +156,7 @@ it("highlights selected and sidebar-hovered plots even when workers are resting"
   const ctx = screen.container.querySelector("canvas")!.getContext("2d")!;
   const color = (key: string) => {
     const plot = useFarmStore.getState().plots[key]!;
-    return [...ctx.getImageData(16 + plot.x * 32, 16 + plot.y * 32, 1, 1).data];
+    return [...ctx.getImageData((16 + plot.x * 32) * 2, (16 + plot.y * 32) * 2, 1, 1).data];
   };
   expect(color(task.key)).toEqual([140, 191, 255, 255]);
   await act(() => useFarmHoverStore.getState().setSidebarHovered(scopedThreadKey(otherRef)));
@@ -165,4 +165,30 @@ it("highlights selected and sidebar-hovered plots even when workers are resting"
   await act(() => useFarmHoverStore.getState().setSidebarHovered(null));
   expect(color(other.key)).toEqual([174, 133, 85, 255]);
   expect(color(task.key)).toEqual([140, 191, 255, 255]);
+});
+
+it("opens themes on hover and preserves thread positions and navigation across themes", async () => {
+  using _state = farmState();
+  const open = vi.fn();
+  await using screen = await render(
+    <ThreadFarm tasks={[task]} retiredKeys={retired} onThreadClick={open} />,
+    { container: farmHost() },
+  );
+  const original = useFarmStore.getState().plots;
+  for (const [name, theme, title] of [
+    ["Space", "space", "Thread fleet"],
+    ["Navy", "navy", "Thread navy"],
+    ["Farm", "farm", "Thread farm"],
+  ] as const) {
+    await screen.getByRole("button", { name: "Visualizer theme" }).hover();
+    const option = page.getByRole("menuitemradio", { name, exact: true });
+    await expect.element(option).toBeVisible();
+    await option.click();
+    expect(useFarmStore.getState().theme).toBe(theme);
+    expect(useFarmStore.getState().plots).toEqual(original);
+    await expect.element(screen.getByRole("region", { name: title })).toBeVisible();
+  }
+  screen.getByRole("button", { name: task.title }).element().focus();
+  await userEvent.keyboard("{Enter}");
+  expect(open).toHaveBeenCalledWith(expect.anything(), ref);
 });
