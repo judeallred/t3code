@@ -2,7 +2,7 @@ import appCss from "../../../index.css?inline";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { act, fakeTimers, render } from "../../../../test/render";
 import { ThreadFarm } from "./ThreadFarm";
 import { useFarmHoverStore, useFarmStore } from "./farmStore";
@@ -37,7 +37,7 @@ function farmState() {
     [Symbol.dispose]: () => {
       style.remove();
       useFarmStore.setState(previous);
-      useFarmHoverStore.setState({ hovered: null });
+      useFarmHoverStore.setState({ hovered: null, sidebarHovered: null });
     },
   };
 }
@@ -128,4 +128,41 @@ it("keeps a hovered worker's status current while its thread changes", async () 
   );
   await expect.element(screen.getByRole("status")).toMatchTextContent(/Resting/);
   expect(useFarmHoverStore.getState().hovered).toBe(task.key);
+});
+
+it("highlights selected and sidebar-hovered plots even when workers are resting", async () => {
+  using _state = farmState();
+  const childRef = scopeThreadRef(ref.environmentId, ThreadId.make("child"));
+  const first = {
+    ...task,
+    agents: [{ ...task.agents[0]!, ref: childRef, activity: "rest" as const }],
+  };
+  const otherRef = scopeThreadRef(ref.environmentId, ThreadId.make("other"));
+  const other = {
+    ...task,
+    key: "other",
+    ref: otherRef,
+    agents: [{ ...task.agents[0]!, ref: otherRef, activity: "rest" as const }],
+  };
+  await using screen = await render(
+    <ThreadFarm
+      tasks={[first, other]}
+      retiredKeys={retired}
+      activeThreadKey={scopedThreadKey(childRef)}
+      onThreadClick={vi.fn()}
+    />,
+    { container: farmHost() },
+  );
+  const ctx = screen.container.querySelector("canvas")!.getContext("2d")!;
+  const color = (key: string) => {
+    const plot = useFarmStore.getState().plots[key]!;
+    return [...ctx.getImageData(16 + plot.x * 32, 16 + plot.y * 32, 1, 1).data];
+  };
+  expect(color(task.key)).toEqual([140, 191, 255, 255]);
+  await act(() => useFarmHoverStore.getState().setSidebarHovered(scopedThreadKey(otherRef)));
+  expect(color(other.key)).toEqual([242, 202, 114, 255]);
+  expect(color(task.key)).toEqual([140, 191, 255, 255]);
+  await act(() => useFarmHoverStore.getState().setSidebarHovered(null));
+  expect(color(other.key)).toEqual([174, 133, 85, 255]);
+  expect(color(task.key)).toEqual([140, 191, 255, 255]);
 });

@@ -6,6 +6,7 @@ import { Button } from "../../ui/button";
 import { observeResize } from "~/lib/observeResize";
 import { observeIntersection } from "~/lib/observeIntersection";
 import { cn } from "~/lib/utils";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { FARM_TILE, reconcileFarmPlots, type FarmTask } from "./farmModel";
 import { drawFarm, farmHitAt, FARM_WIDTH, type FarmHit, type FarmScenePlot } from "./farmRenderer";
 import { useFarmHoverStore, useFarmStore } from "./farmStore";
@@ -28,14 +29,18 @@ interface FarmEngine {
   scenes: FarmScenePlot[];
   hits: FarmHit[];
   draw: () => void;
+  activePlotKey: string | null;
+  sidebarHoverPlotKey: string | null;
 }
 
 export function ThreadFarm({
   tasks,
   retiredKeys,
   onThreadClick,
+  activeThreadKey = null,
 }: {
   readonly tasks: ReadonlyArray<FarmTask>;
+  readonly activeThreadKey?: string | null;
   readonly retiredKeys: ReadonlySet<string>;
   readonly onThreadClick: (event: MouseEvent, ref: ScopedThreadRef) => void;
 }) {
@@ -43,7 +48,20 @@ export function ThreadFarm({
   const plots = useFarmStore((state) => state.plots);
   const viewportRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const engine = useRef<FarmEngine>({ scenes: [], hits: [], draw: () => {} });
+  const engine = useRef<FarmEngine>({
+    scenes: [],
+    hits: [],
+    draw: () => {},
+    activePlotKey: null,
+    sidebarHoverPlotKey: null,
+  });
+  const sidebarHovered = useFarmHoverStore((state) => state.sidebarHovered);
+  const plotForThread = (key: string | null) =>
+    tasks.find(
+      (task) => task.key === key || task.agents.some((agent) => scopedThreadKey(agent.ref) === key),
+    )?.key ?? null;
+  const activePlotKey = plotForThread(activeThreadKey);
+  const sidebarHoverPlotKey = plotForThread(sidebarHovered);
   const drag = useRef<{
     key: string;
     x: number;
@@ -56,8 +74,8 @@ export function ThreadFarm({
   const [hover, setHover] = useState<FarmHit | null>(null);
   const [expanded, setExpanded] = useState(false);
   const height = Math.max(
-    88,
-    ...Object.values(plots).map((plot) => (plot.y + plot.height) * FARM_TILE + 16),
+    176,
+    ...Object.values(plots).map((plot) => (plot.y + plot.height) * FARM_TILE + 32),
   );
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Allocate persistent land as the live thread roster adds work; the canvas retires settled plots after harvest.
@@ -126,8 +144,9 @@ export function ThreadFarm({
         height,
         reduced.matches ? 0 : Math.floor(time / 125),
         time,
-        useFarmHoverStore.getState().hovered,
+        engine.current.sidebarHoverPlotKey ?? useFarmHoverStore.getState().hovered,
         viewport(),
+        engine.current.activePlotKey,
       );
     };
     engine.current.draw = render;
@@ -139,7 +158,7 @@ export function ThreadFarm({
       const animated = engine.current.scenes.some(
         (scene) =>
           scene.plot.y * FARM_TILE < view.bottom &&
-          (scene.plot.y + scene.plot.height) * FARM_TILE + 24 > view.top &&
+          (scene.plot.y + scene.plot.height) * FARM_TILE + 48 > view.top &&
           (scene.harvestedAt !== undefined ||
             scene.task.agents.some(
               (agent) => agent.activity === "working" || agent.activity === "question",
@@ -167,6 +186,13 @@ export function ThreadFarm({
       reduced.removeEventListener("change", schedule);
     };
   }, [tasks, plots, retiredKeys, height]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Redraw the imperative canvas when sidebar selection or hover changes, including farms with no animation clock.
+  useEffect(() => {
+    engine.current.activePlotKey = activePlotKey;
+    engine.current.sidebarHoverPlotKey = sidebarHoverPlotKey;
+    engine.current.draw();
+  }, [activePlotKey, sidebarHoverPlotKey]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Release the external sidebar hover indicator when the farm closes.
   useEffect(() => () => useFarmHoverStore.getState().setHovered(null), []);
@@ -297,10 +323,10 @@ export function ThreadFarm({
                 aria-label={task.title}
                 className="absolute cursor-grab rounded-sm bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:cursor-grabbing"
                 style={{
-                  left: `${((8 + plot.x * FARM_TILE) / FARM_WIDTH) * 100}%`,
-                  top: `${((8 + plot.y * FARM_TILE) / height) * 100}%`,
-                  width: `${((plot.width * FARM_TILE - 2) / FARM_WIDTH) * 100}%`,
-                  height: `${((plot.height * FARM_TILE - 2) / height) * 100}%`,
+                  left: `${((16 + plot.x * FARM_TILE) / FARM_WIDTH) * 100}%`,
+                  top: `${((16 + plot.y * FARM_TILE) / height) * 100}%`,
+                  width: `${((plot.width * FARM_TILE - 4) / FARM_WIDTH) * 100}%`,
+                  height: `${((plot.height * FARM_TILE - 4) / height) * 100}%`,
                 }}
                 onClick={(event) => {
                   if (event.detail === 0) onThreadClick(event, task.ref);
@@ -339,7 +365,8 @@ export function ThreadFarm({
             <div className="wrap-break-word">
               {activityText} · {hoverTask.project.name} ·{" "}
               {hoverAgent?.provider ??
-                gt`${plural({ count }, { one: part`${{ count }} agent`, other: part`${{ count }} agents` })}`}{" "}
+                gt`${plural({ count }, { one: part`${{ count }} agent`, other: part`${{ count }} agents` })}`}
+              {hoverAgent?.model ? ` · ${hoverAgent.model}` : null}
             </div>
           </>
         ) : tasks.length ? (

@@ -69,6 +69,7 @@ export function farmTasks(
       ref: scopeThreadRef(thread.environmentId, thread.id),
       title: thread.title,
       provider: providerName(thread),
+      model: thread.modelSelection.model,
       activity: farmActivity(thread),
     }));
     const known = new Set(group.map((thread) => String(thread.id)));
@@ -83,6 +84,7 @@ export function farmTasks(
         ref: scopeThreadRef(root.environmentId, root.id),
         title: work.description ?? root.title,
         provider: providerName(root),
+        model: root.modelSelection.model,
         activity: "working",
       });
     }

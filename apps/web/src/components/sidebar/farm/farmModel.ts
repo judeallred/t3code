@@ -6,6 +6,7 @@ export interface FarmAgent {
   readonly ref: ScopedThreadRef;
   readonly title: string;
   readonly provider: string;
+  readonly model?: string;
   readonly activity: FarmActivity;
 }
 export interface FarmTask {
@@ -24,7 +25,7 @@ export interface FarmPlot {
   readonly height: number;
 }
 export const FARM_COLUMNS = 8;
-export const FARM_TILE = 16;
+export const FARM_TILE = 32;
 
 export function plotsOverlap(a: FarmPlot, b: FarmPlot): boolean {
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;

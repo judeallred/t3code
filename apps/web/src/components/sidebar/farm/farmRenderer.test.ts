@@ -1,3 +1,4 @@
+import { robotScale } from "./robotSprites";
 import { expect, it } from "vite-plus/test";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -28,4 +29,19 @@ it("opens a worker's own thread ahead of its containing plot", () => {
   expect(farmHitAt([land, worker], 5, 5)).toBe(worker);
   expect(farmHitAt([land, worker], 25, 25)).toBe(land);
   expect(farmHitAt([land, worker], 45, 25)).toBeNull();
+});
+
+it.each([
+  ["claude-fable-5-2", 1.25],
+  ["gpt-6-astra", 1.25],
+  ["claude-opus-5-5", 1],
+  ["claude-sonnet-5", 1],
+  ["claude-haiku-5-5", 0.75],
+  ["gpt-6-luna", 0.75],
+  ["gpt-5-mini", 0.75],
+  ["gemini-3-flash", 0.75],
+  ["custom-model", 1],
+  [undefined, 1],
+] as const)("uses the expected robot size for %s", (model, scale) => {
+  expect(robotScale(model)).toBe(scale);
 });

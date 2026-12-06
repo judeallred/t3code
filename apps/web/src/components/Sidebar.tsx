@@ -273,7 +273,7 @@ import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { ThreadFarm, PixelFarmerIcon } from "./sidebar/farm/ThreadFarm";
 import { farmTasks } from "./sidebar/farm/farmTasks";
-import { useFarmStore } from "./sidebar/farm/farmStore";
+import { useFarmHoverStore, useFarmStore } from "./sidebar/farm/farmStore";
 import { TooltipScrollDismissArea } from "./ui/tooltip";
 import {
   composerDraftHasUserContent,
@@ -3285,6 +3285,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       <SidebarChromeHeader isElectron={isElectron} />
       <SidebarContent
         ref={sidebarContentRef}
+        onPointerOver={(event) => {
+          const row =
+            event.target instanceof Element
+              ? event.target.closest<HTMLElement>("[data-sidebar-row]")
+              : null;
+          useFarmHoverStore.getState().setSidebarHovered(row?.dataset.sidebarRow ?? null);
+        }}
+        onPointerLeave={() => useFarmHoverStore.getState().setSidebarHovered(null)}
         className="min-h-full"
         fixedHeader={
           <SidebarGroup className="z-[1]">
@@ -3563,6 +3571,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             />
             {farmOpen ? (
               <ThreadFarm
+                activeThreadKey={routeRowThreadKey}
                 tasks={farmThreads}
                 retiredKeys={farmRetiredKeys}
                 onThreadClick={handleThreadClickStable}

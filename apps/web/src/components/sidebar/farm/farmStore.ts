@@ -40,8 +40,13 @@ export const useFarmStore = create<FarmState>()(
 
 export const useFarmHoverStore = create<{
   readonly hovered: string | null;
+  readonly sidebarHovered: string | null;
+  readonly setSidebarHovered: (key: string | null) => void;
   readonly setHovered: (key: string | null) => void;
 }>((set) => ({
   hovered: null,
+  sidebarHovered: null,
+  setSidebarHovered: (sidebarHovered) =>
+    set((state) => (state.sidebarHovered === sidebarHovered ? state : { sidebarHovered })),
   setHovered: (hovered) => set((state) => (state.hovered === hovered ? state : { hovered })),
 }));
